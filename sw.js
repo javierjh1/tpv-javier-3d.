@@ -1,4 +1,4 @@
-const CACHE = 'tpv-javier-3d-v2';
+const CACHE = 'tpv-javier-3d-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -16,6 +16,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
+  // Nunca interceptar el tráfico de Firebase: siempre directo a la red
+  if (url.hostname.includes('googleapis.com') || url.hostname.includes('firebase')) return;
 
   // La página principal: primero red (para recibir actualizaciones), y si no hay conexión, la copia guardada
   if (url.origin === self.location.origin) {
