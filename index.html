@@ -155,6 +155,25 @@
         #hist-resumen { color: var(--success); }
         h2 { letter-spacing: .3px; }
         .ticket-recuadro { border-radius: 4px; }
+        /* ===== MÓVIL ===== */
+        @media (max-width: 768px) {
+            body { height: 100vh; height: 100dvh; }
+            .top-bar { height: auto; flex-wrap: wrap; padding: 8px 10px; gap: 6px; }
+            .top-bar h2 { font-size: 1.05rem; }
+            .pantalla { height: calc(100dvh - 60px); padding: 10px; }
+            .grid-inicio { grid-template-columns: 1fr; }
+            .btn-inicio-lg { grid-column: span 1; height: 90px; }
+            .layout-ventas { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0; }
+            .col-carrito { max-height: 46vh; min-height: 0; }
+            .carro-list { min-height: 60px; }
+            .layout-ventas > div:last-child { min-height: 0; overflow: hidden; }
+            #v-cats { flex-wrap: nowrap; }
+            #v-prods { min-height: 0; }
+            .prod-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+            .btn-prod { height: 74px; }
+            .layout-ventas > div:last-child { display: flex; flex-direction: column; }
+            #v-prods { flex: 1; overflow-y: auto; }
+        }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -504,6 +523,7 @@
 
         function saveDB() {
             localStorage.setItem(KEY, JSON.stringify(db));
+            if (db.cfg && db.cfg.scriptUrl) programarSync();
         }
 
         function guardarEstadoVentaLocal() {
@@ -522,6 +542,7 @@
             renderGestionProds();
             cargarCfgCampos();
             actualizarCarroUI();
+            sincronizarConNube(true);
         }
 
         function actualizarReloj() {
@@ -912,6 +933,7 @@
             db.historial.unshift(doc);
             db.cfg.count++;
             saveDB();
+            sincronizarConNube(true);
 
             nuevaVenta();
             docActual = doc;
@@ -1479,29 +1501,132 @@
             }
         }
 
-        function sincronizarConNube() {
-            let btn = document.getElementById('btn-sincro');
-            if(!db.cfg.scriptUrl) {
-                btn.innerText = "❌ FALTA URL";
-                setTimeout(() => btn.innerText = "🔄 SINCRO", 2000);
+        const COLECCIONES = ['cats', 'articulos', 'historial', 'encargos', 'presupuestos'];
+        let syncTimer = null;
+        let sincronizando = false;
+
+        function programarSync() {
+            clearTimeout(syncTimer);
+            syncTimer = setTimeout(() => sincronizarConNube(true), 1500);
+        }
+
+        function idDe(col, x) { return col === 'cats' ? String(x) : String(x.id); }
+
+        function estadoLocal() {
+            const mapa = {};
+            COLECCIONES.forEach(c => {
+                mapa[c] = {};
+                (db[c] || []).forEach(x => { mapa[c][idDe(c, x)] = col_json(c, x); });
+            });
+            return mapa;
+        }
+
+        function col_json(c, x) { return c === 'cats' ? String(x) : JSON.stringify(x); }
+
+        function refrescarPantallas() {
+            renderHeader();
+            renderProdsVenta();
+            renderGestionProds();
+            actualizarCarroUI();
+            if (document.getElementById('sec-historial').classList.contains('active')) renderHistorial();
+            if (document.getElementById('sec-encargos').classList.contains('active')) renderEncargos();
+            if (document.getElementById('sec-presupuestos').classList.contains('active')) renderPresupuestos();
+        }
+
+        async function sincronizarConNube(silencioso = false) {
+            const btn = document.getElementById('btn-sincro');
+            const url = db.cfg.scriptUrl;
+            if (!url) {
+                if (!silencioso) { btn.innerText = "⚠️ SIN URL"; setTimeout(() => btn.innerText = "🔄 SINCRO", 3000); }
                 return;
             }
-            
-            btn.innerText = "⏳ ENVIANDO...";
-            
-            fetch(db.cfg.scriptUrl, {
-                method: 'POST',
-                mode: 'no-cors',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(db)
-            }).then(() => {
-                btn.innerText = "✅ LISTO";
-                setTimeout(() => btn.innerText = "🔄 SINCRO", 2000);
-            }).catch(err => {
-                btn.innerText = "❌ ERROR";
-                setTimeout(() => btn.innerText = "🔄 SINCRO", 2000);
-            });
+            if (sincronizando) return;
+            sincronizando = true;
+            if (!silencioso) btn.innerText = "⏳ SINCRONIZANDO...";
+            try {
+                // 1) Estado del servidor
+                const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'accion=listar');
+                const json = await res.json();
+                const srv = {};
+                COLECCIONES.forEach(c => srv[c] = {});
+                (json.items || []).forEach(it => { if (srv[it.c]) srv[it.c][it.id] = it.j; });
+
+                // 2) Estado local y última sincronización (base)
+                const loc = estadoLocal();
+                const base = db._sync || {};
+                const upserts = [], borrados = [];
+                let bajados = 0;
+
+                COLECCIONES.forEach(c => {
+                    const ids = new Set([...Object.keys(loc[c]), ...Object.keys(srv[c]), ...Object.keys(base[c] || {})]);
+                    ids.forEach(id => {
+                        const l = loc[c][id], s = srv[c][id], b = (base[c] || {})[id];
+                        if (l !== undefined) {
+                            if (l !== b) {
+                                // cambio local (nuevo o modificado): subir
+                                if (s !== l) upserts.push({ c, id, j: l });
+                            } else if (s === undefined) {
+                                // no cambió aquí y otro dispositivo lo borró: quitar
+                                quitarLocal(c, id);
+                            } else if (s !== b) {
+                                // cambió en otro dispositivo: bajar
+                                ponerLocal(c, s); bajados++;
+                            }
+                        } else {
+                            if (b !== undefined) {
+                                // borrado aquí: borrar en el servidor
+                                if (s !== undefined) borrados.push({ c, id });
+                            } else if (s !== undefined) {
+                                // nuevo en otro dispositivo: bajar
+                                ponerLocal(c, s); bajados++;
+                            }
+                        }
+                    });
+                });
+
+                // 3) Enviar cambios
+                if (upserts.length || borrados.length) {
+                    await fetch(url, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({ accion: 'sincronizar', upserts, borrados })
+                    });
+                }
+
+                // 4) Guardar la nueva base de sincronización
+                db._sync = estadoLocal();
+                localStorage.setItem(KEY, JSON.stringify(db));
+                refrescarPantallas();
+
+                if (!silencioso) {
+                    btn.innerText = `✅ LISTO (↓${bajados} ↑${upserts.length + borrados.length})`;
+                    setTimeout(() => btn.innerText = "🔄 SINCRO", 2500);
+                }
+            } catch (err) {
+                if (!silencioso) { btn.innerText = "❌ SIN CONEXIÓN"; setTimeout(() => btn.innerText = "🔄 SINCRO", 3000); }
+                console.error(err);
+            } finally {
+                sincronizando = false;
+            }
         }
+
+        function ponerLocal(c, texto) {
+            if (c === 'cats') {
+                if (!db.cats.includes(texto)) db.cats.push(texto);
+                return;
+            }
+            const obj = JSON.parse(texto);
+            const i = db[c].findIndex(x => String(x.id) === String(obj.id));
+            if (i >= 0) db[c][i] = obj; else db[c].push(obj);
+        }
+
+        function quitarLocal(c, id) {
+            if (c === 'cats') { db.cats = db.cats.filter(x => x !== id); return; }
+            db[c] = db[c].filter(x => String(x.id) !== String(id));
+        }
+
+        setInterval(() => { if (db.cfg && db.cfg.scriptUrl) sincronizarConNube(true); }, 60000);
 
         function togglePantallaCompleta() {
             if (!document.fullscreenElement) {
