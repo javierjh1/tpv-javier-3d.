@@ -178,6 +178,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 </head>
 <body>
 
@@ -331,13 +333,14 @@
             <p style="font-size: 0.85rem; color: #64748b;">Descarga tus datos antes de actualizar o cambiar de ordenador, y cárgalos para no perder nada.</p>
             <div style="display: flex; gap: 10px;">
                 <button class="btn" style="background:var(--success); flex: 1;" onclick="exportarDatos()">📥 DESCARGAR DATOS</button>
+                <button class="btn" style="background:var(--primary); flex: 1;" onclick="guardarTodoEnNube()">💾 GUARDAR DATOS EN LA NUBE</button>
                 <button class="btn" style="background:var(--warning); flex: 1;" onclick="document.getElementById('import-file').click()">📤 CARGAR DATOS</button>
                 <input type="file" id="import-file" style="display:none;" accept=".json" onchange="importarDatos(event)">
             </div>
             <hr style="border: 1px solid #cbd5e1; margin: 5px 0;">
 
-            <label style="color: var(--primary); font-weight: bold;">🌐 URL Google Apps Script (Servidor Nube)</label>
-            <input type="text" id="cfg-script-url" class="input-tpv" placeholder="https://script.google.com/macros/s/.../exec">
+            <label style="display:none;">URL Google Apps Script (no se usa)</label>
+            <input type="text" id="cfg-script-url" style="display:none;" class="input-tpv">
             
             <label>Nombre del Negocio</label><input type="text" id="cfg-emp" class="input-tpv">
             <label>Dirección</label><input type="text" id="cfg-dir" class="input-tpv">
@@ -523,7 +526,7 @@
 
         function saveDB() {
             localStorage.setItem(KEY, JSON.stringify(db));
-            if (db.cfg && db.cfg.scriptUrl) programarSync();
+            if (nubeActiva()) programarSync();
         }
 
         function guardarEstadoVentaLocal() {
@@ -542,7 +545,7 @@
             renderGestionProds();
             cargarCfgCampos();
             actualizarCarroUI();
-            sincronizarConNube(true);
+            iniciarNube();
         }
 
         function actualizarReloj() {
@@ -1501,27 +1504,61 @@
             }
         }
 
+        // ===== NUBE (Firebase Firestore) =====
+        // Pega aquí la configuración de tu proyecto de Firebase (Configuración del proyecto → Tus apps → SDK).
+        const FIREBASE_CONFIG = {
+            apiKey: "AIzaSyAn_Eo4uBegH2pQyYLxIsljsMjHjBHksPI",
+            authDomain: "tpv3d-ff7f6.firebaseapp.com",
+            projectId: "tpv3d-ff7f6",
+            storageBucket: "tpv3d-ff7f6.firebasestorage.app",
+            messagingSenderId: "647009128590",
+            appId: "1:647009128590:web:9f8e5d631bfc834772f9df"
+        };
         const COLECCIONES = ['cats', 'articulos', 'historial', 'encargos', 'presupuestos'];
+        let fsDB = null;
         let syncTimer = null;
-        let sincronizando = false;
 
-        function programarSync() {
-            clearTimeout(syncTimer);
-            syncTimer = setTimeout(() => sincronizarConNube(true), 1500);
+        function nubeActiva() {
+            return typeof firebase !== 'undefined' && FIREBASE_CONFIG.projectId && FIREBASE_CONFIG.projectId !== 'PEGAR_AQUI';
         }
 
-        function idDe(col, x) { return col === 'cats' ? String(x) : String(x.id); }
+        function guardarLocal() {
+            localStorage.setItem(KEY, JSON.stringify(db));
+        }
+
+        function idDe(c, x) { return c === 'cats' ? String(x) : String(x.id); }
+        function jsonDe(c, x) { return c === 'cats' ? String(x) : JSON.stringify(x); }
 
         function estadoLocal() {
             const mapa = {};
             COLECCIONES.forEach(c => {
                 mapa[c] = {};
-                (db[c] || []).forEach(x => { mapa[c][idDe(c, x)] = col_json(c, x); });
+                (db[c] || []).forEach(x => { mapa[c][idDe(c, x)] = jsonDe(c, x); });
             });
             return mapa;
         }
 
-        function col_json(c, x) { return c === 'cats' ? String(x) : JSON.stringify(x); }
+        function buscarLocal(c, id) {
+            const x = (db[c] || []).find(x => idDe(c, x) === String(id));
+            return x === undefined ? undefined : jsonDe(c, x);
+        }
+
+        function ponerLocal(c, texto) {
+            if (c === 'cats') { if (!db.cats.includes(texto)) db.cats.push(texto); return; }
+            const obj = JSON.parse(texto);
+            const i = db[c].findIndex(x => String(x.id) === String(obj.id));
+            if (i >= 0) db[c][i] = obj; else db[c].push(obj);
+        }
+
+        function quitarLocal(c, id) {
+            if (c === 'cats') { db.cats = db.cats.filter(x => x !== id); return; }
+            db[c] = db[c].filter(x => String(x.id) !== String(id));
+        }
+
+        function programarSync() {
+            clearTimeout(syncTimer);
+            syncTimer = setTimeout(() => sincronizarConNube(true), 800);
+        }
 
         function refrescarPantallas() {
             renderHeader();
@@ -1533,100 +1570,82 @@
             if (document.getElementById('sec-presupuestos').classList.contains('active')) renderPresupuestos();
         }
 
-        async function sincronizarConNube(silencioso = false) {
+        function iniciarNube() {
+            if (!nubeActiva()) return;
+            firebase.initializeApp(FIREBASE_CONFIG);
+            fsDB = firebase.firestore();
+            COLECCIONES.forEach(c => {
+                fsDB.collection(c).onSnapshot(snap => {
+                    snap.docChanges().forEach(ch => recibirCambio(c, ch));
+                }, err => console.error('Error de nube:', err));
+            });
+        }
+
+        // Cambios que llegan desde otro dispositivo
+        function recibirCambio(c, ch) {
+            const id = ch.doc.id;
+            const local = buscarLocal(c, id);
+            const base = ((db._sync || {})[c] || {})[id];
+            if (local !== undefined && local !== base) return; // hay cambios locales sin subir: se respetan
+            db._sync = db._sync || {};
+            db._sync[c] = db._sync[c] || {};
+            if (ch.type === 'removed') {
+                if (local !== undefined) quitarLocal(c, id);
+                delete db._sync[c][id];
+            } else {
+                const j = ch.doc.data().j;
+                if (j !== local) ponerLocal(c, j);
+                db._sync[c][id] = j;
+            }
+            guardarLocal();
+            refrescarPantallas();
+        }
+
+        // Subir al servidor lo que haya cambiado aquí
+        function sincronizarConNube(silencioso = false) {
             const btn = document.getElementById('btn-sincro');
-            const url = db.cfg.scriptUrl;
-            if (!url) {
-                if (!silencioso) { btn.innerText = "⚠️ SIN URL"; setTimeout(() => btn.innerText = "🔄 SINCRO", 3000); }
+            if (!nubeActiva()) {
+                if (!silencioso) { btn.innerText = "⚠️ SIN CONFIGURAR"; setTimeout(() => btn.innerText = "🔄 SINCRO", 3000); }
                 return;
             }
-            if (sincronizando) return;
-            sincronizando = true;
-            if (!silencioso) btn.innerText = "⏳ SINCRONIZANDO...";
-            try {
-                // 1) Estado del servidor
-                const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'accion=listar');
-                const json = await res.json();
-                const srv = {};
-                COLECCIONES.forEach(c => srv[c] = {});
-                (json.items || []).forEach(it => { if (srv[it.c]) srv[it.c][it.id] = it.j; });
-
-                // 2) Estado local y última sincronización (base)
-                const loc = estadoLocal();
-                const base = db._sync || {};
-                const upserts = [], borrados = [];
-                let bajados = 0;
-
-                COLECCIONES.forEach(c => {
-                    const ids = new Set([...Object.keys(loc[c]), ...Object.keys(srv[c]), ...Object.keys(base[c] || {})]);
-                    ids.forEach(id => {
-                        const l = loc[c][id], s = srv[c][id], b = (base[c] || {})[id];
-                        if (l !== undefined) {
-                            if (l !== b) {
-                                // cambio local (nuevo o modificado): subir
-                                if (s !== l) upserts.push({ c, id, j: l });
-                            } else if (s === undefined) {
-                                // no cambió aquí y otro dispositivo lo borró: quitar
-                                quitarLocal(c, id);
-                            } else if (s !== b) {
-                                // cambió en otro dispositivo: bajar
-                                ponerLocal(c, s); bajados++;
-                            }
-                        } else {
-                            if (b !== undefined) {
-                                // borrado aquí: borrar en el servidor
-                                if (s !== undefined) borrados.push({ c, id });
-                            } else if (s !== undefined) {
-                                // nuevo en otro dispositivo: bajar
-                                ponerLocal(c, s); bajados++;
-                            }
-                        }
-                    });
+            const loc = estadoLocal();
+            const base = db._sync || {};
+            const batch = fsDB.batch();
+            let n = 0;
+            COLECCIONES.forEach(c => {
+                const ids = new Set([...Object.keys(loc[c]), ...Object.keys(base[c] || {})]);
+                ids.forEach(id => {
+                    const l = loc[c][id], b = (base[c] || {})[id];
+                    const ref = fsDB.collection(c).doc(id);
+                    if (l !== undefined && l !== b) { batch.set(ref, { j: l }); n++; }
+                    else if (l === undefined && b !== undefined) { batch.delete(ref); n++; }
                 });
-
-                // 3) Enviar cambios
-                if (upserts.length || borrados.length) {
-                    await fetch(url, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ accion: 'sincronizar', upserts, borrados })
-                    });
-                }
-
-                // 4) Guardar la nueva base de sincronización
-                db._sync = estadoLocal();
-                localStorage.setItem(KEY, JSON.stringify(db));
-                refrescarPantallas();
-
-                if (!silencioso) {
-                    btn.innerText = `✅ LISTO (↓${bajados} ↑${upserts.length + borrados.length})`;
-                    setTimeout(() => btn.innerText = "🔄 SINCRO", 2500);
-                }
-            } catch (err) {
-                if (!silencioso) { btn.innerText = "❌ SIN CONEXIÓN"; setTimeout(() => btn.innerText = "🔄 SINCRO", 3000); }
-                console.error(err);
-            } finally {
-                sincronizando = false;
+            });
+            if (n) batch.commit().catch(err => console.error(err));
+            db._sync = loc;
+            guardarLocal();
+            if (!silencioso) {
+                btn.innerText = n ? `✅ ENVIADO (${n})` : "✅ AL DÍA";
+                setTimeout(() => btn.innerText = "🔄 SINCRO", 2500);
             }
         }
 
-        function ponerLocal(c, texto) {
-            if (c === 'cats') {
-                if (!db.cats.includes(texto)) db.cats.push(texto);
-                return;
+        // Botón GUARDAR DATOS EN LA NUBE: sube todo el dispositivo y deja la nube igual
+        async function guardarTodoEnNube() {
+            if (!nubeActiva()) { alert("Primero pega la configuración de Firebase en el código."); return; }
+            if (!confirm("Esto sustituirá los datos de la nube por los de este dispositivo. ¿Continuar?")) return;
+            const loc = estadoLocal();
+            const batch = fsDB.batch();
+            for (const c of COLECCIONES) {
+                const snap = await fsDB.collection(c).get();
+                snap.docs.forEach(d => { if (loc[c][d.id] === undefined) batch.delete(d.ref); });
+                Object.keys(loc[c]).forEach(id => batch.set(fsDB.collection(c).doc(id), { j: loc[c][id] }));
             }
-            const obj = JSON.parse(texto);
-            const i = db[c].findIndex(x => String(x.id) === String(obj.id));
-            if (i >= 0) db[c][i] = obj; else db[c].push(obj);
+            await batch.commit();
+            db._sync = loc;
+            guardarLocal();
+            alert("Datos guardados en la nube.");
         }
-
-        function quitarLocal(c, id) {
-            if (c === 'cats') { db.cats = db.cats.filter(x => x !== id); return; }
-            db[c] = db[c].filter(x => String(x.id) !== String(id));
-        }
-
-        setInterval(() => { if (db.cfg && db.cfg.scriptUrl) sincronizarConNube(true); }, 60000);
 
         function togglePantallaCompleta() {
             if (!document.fullscreenElement) {
