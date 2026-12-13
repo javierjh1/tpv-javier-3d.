@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TV_ESTABLE_V86 - TPV TOTAL DEFINITIVO</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#4338ca">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-512.png">
+    <style>
+        :root { 
+            --primary: #4338ca; --success: #059669; --danger: #dc2626; 
+            --warning: #d97706; --dark: #0f172a; --bg: #f1f5f9;
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
+        body { background: var(--bg); height: 100vh; overflow: hidden; color: var(--dark); font-size: 14px; }
+
+        .top-bar { 
+            background: white; padding: 0 20px; 
+            display: flex; justify-content: space-between; align-items: center; 
+            height: 50px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .pantalla { display: none; height: calc(100vh - 50px); padding: 15px; flex-direction: column; overflow-y: auto; }
+        .active { display: flex; animation: fadeIn 0.15s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        .btn { 
+            padding: 8px 12px; border: none; border-radius: 8px; 
+            cursor: pointer; font-weight: 700; color: white; 
+            transition: 0.15s; display: flex; align-items: center; justify-content: center; gap: 5px;
+        }
+        .btn:active { transform: scale(0.96); }
+
+        /* MENU INICIO */
+        .grid-inicio {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; 
+            max-width: 800px; margin: auto; width: 100%; padding-top: 10px;
+        }
+        .btn-inicio-lg { height: 120px; font-size: 1.8rem; grid-column: span 2; }
+        .btn-inicio-md { height: 90px; font-size: 1.1rem; }
+
+        /* VENTAS */
+        .layout-ventas { display: grid; grid-template-columns: 360px 1fr; gap: 15px; height: 100%; }
+        .col-carrito { background: white; border-radius: 12px; display: flex; flex-direction: column; border: 1px solid #cbd5e1; overflow: hidden; }
+        .carro-header { background: var(--dark); color: white; padding: 12px; }
+        .carro-list { flex: 1; overflow-y: auto; padding: 10px; background: white; }
+         
+        .item-carro { 
+            background: #f8fafc; padding: 8px; border-radius: 8px; margin-bottom: 6px; 
+            border: 1px solid #e2e8f0; position: relative; font-size: 0.9rem;
+        }
+        .cant-badge { background: var(--primary); color: white; padding: 2px 6px; border-radius: 4px; font-weight: bold; margin-right: 5px; font-size: 0.85rem; cursor: pointer; display: inline-block; }
+        .cant-badge:hover { background: #312e81; }
+        .obs-texto { display: block; font-size: 0.8rem; color: var(--warning); font-style: italic; margin-top: 4px; font-weight: 600; }
+        .btn-obs { background: #e2e8f0; color: #475569; padding: 2px 6px; border-radius: 4px; border: none; font-size: 0.75rem; cursor: pointer; font-weight: bold; margin-top: 4px; }
+
+        .carro-footer { padding: 12px; background: #f1f5f9; border-top: 2px solid #cbd5e1; }
+        #v-total { font-size: 2rem; color: var(--success); font-weight: 900; }
+
+        /* BOTONES PRODUCTO */
+        .prod-grid { 
+            display: grid; 
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); 
+            gap: 10px; 
+            align-content: start;
+        }
+        .btn-prod { 
+            background: white; border-radius: 8px; padding: 10px 8px; border: 1px solid #cbd5e1; 
+            cursor: pointer; text-align: center; height: 80px; display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05); overflow: hidden;
+        }
+        .btn-prod:hover { border-color: var(--primary); background: #f8fafc; }
+        .btn-prod b { 
+            font-size: 0.85rem; color: var(--dark); width: 100%; line-height: 1.1; text-align: center; font-weight: 600;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; word-break: break-word;
+        }
+        .btn-prod span { color: var(--success); font-weight: 800; font-size: 0.95rem; margin-top: 2px; }
+
+        /* MODALES */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 9999; justify-content: center; align-items: center; padding: 20px; }
+        .modal-content { background: white; padding: 25px; border-radius: 15px; width: 100%; max-width: 440px; }
+        .input-tpv { width: 100%; padding: 8px 10px; border-radius: 8px; border: 2px solid #e2e8f0; margin-top: 4px; font-size: 0.95rem; margin-bottom: 8px; }
+         
+        /* TABLAS / LISTADOS */
+        .bloque-lista { background: white; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; margin-bottom: 8px; position: relative; }
+
+        /* FORMATO TICKET TÉRMICO COMPACTO */
+        .ticket-recuadro {
+            border: 1px dashed #000; padding: 10px; width: 240px; margin: 10px auto;
+            background: #fff; font-family: 'Courier New', Courier, monospace; color: #000; box-sizing: border-box;
+        }
+        .ticket-recuadro h3 { text-align: center; margin-bottom: 4px; font-size: 14px; font-weight: bold; }
+        .ticket-linea { border-top: 1px dashed #000; margin: 6px 0; }
+        .ticket-fila { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px; gap: 4px; font-weight: 600; }
+        .ticket-fila span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+        .ticket-obs-linea { font-size: 10px; color: #222; font-style: italic; padding-left: 6px; margin-bottom: 3px; display: block; }
+        .ticket-derecha-negrita { display: flex; flex-direction: column; align-items: flex-end; width: 100%; font-weight: bold; font-size: 11px; gap: 2px; }
+        .ticket-total-fila { display: flex; justify-content: space-between; width: 100%; font-size: 14px; font-weight: 900; margin-top: 4px; border-top: 1px solid #000; padding-top: 4px; }
+
+        /* FORMATO PRESUPUESTO HOJA A4 */
+        .factura-hoja {
+            width: 100%; max-width: 700px; margin: 0 auto; background: white; border: 1px solid #cbd5e1; padding: 25px; font-family: 'Segoe UI', sans-serif; color: #0f172a; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .factura-header { display: flex; justify-content: space-between; border-bottom: 2px solid var(--primary); padding-bottom: 12px; margin-bottom: 15px; }
+        .factura-empresa h2 { font-size: 1.3rem; color: var(--primary); text-transform: uppercase; margin-bottom: 2px; }
+        .factura-empresa p { font-size: 0.85rem; color: #475569; }
+        .factura-titulo { text-align: right; }
+        .factura-titulo h1 { font-size: 1.8rem; color: #0284c7; font-weight: 900; }
+        .factura-datos-meta { margin-top: 4px; font-size: 0.85rem; color: #334155; }
+         
+        .factura-cliente { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; margin-bottom: 15px; font-size: 0.9rem; }
+         
+        .factura-tabla { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+        .factura-tabla th { background: #f1f5f9; padding: 10px; text-align: left; font-size: 0.85rem; color: #334155; border-bottom: 2px solid #cbd5e1; }
+        .factura-tabla td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem; }
+        .factura-totales { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 10px; font-size: 0.9rem; }
+        .factura-total-final { font-size: 1.4rem; font-weight: 900; color: var(--success); border-top: 2px solid #cbd5e1; padding-top: 4px; margin-top: 4px; }
+
+        @media print {
+            body * { visibility: hidden; }
+            #render-doc, #render-doc * { visibility: visible; }
+            #render-doc { position: absolute; left: 0; top: 0; width: 100%; }
+            .no-print { display: none !important; }
+        }
+            /* ===== PULIDO VISUAL ===== */
+        :root { --radius: 12px; --shadow-sm: 0 1px 2px rgba(15,23,42,.06), 0 1px 3px rgba(15,23,42,.08); --shadow-md: 0 4px 12px rgba(15,23,42,.10); }
+        * { font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif; }
+        body { background: linear-gradient(160deg, #eef2ff 0%, #f8fafc 100%); -webkit-font-smoothing: antialiased; }
+        .top-bar { background: linear-gradient(90deg, #ffffff, #f5f3ff); border-bottom: 1px solid #e0e7ff; box-shadow: var(--shadow-md); }
+        .pantalla { padding: 18px; }
+        .btn { border-radius: 10px; box-shadow: var(--shadow-sm); letter-spacing: .2px; }
+        .btn:hover { filter: brightness(1.06); }
+        .btn-inicio-lg, .btn-inicio-md { border-radius: 16px; box-shadow: var(--shadow-md); }
+        .btn-inicio-md:hover, .btn-inicio-lg:hover { transform: translateY(-2px); }
+        .col-carrito, .bloque-lista, .factura-cliente { border-radius: var(--radius); box-shadow: var(--shadow-sm); }
+        .col-carrito { border: 1px solid #e2e8f0; }
+        .carro-header { background: linear-gradient(120deg, #1e1b4b, #312e81); border-radius: var(--radius) var(--radius) 0 0; }
+        .carro-footer { background: #f8fafc; }
+        #v-total { text-shadow: 0 1px 0 rgba(0,0,0,.04); }
+        .item-carro { border-radius: 10px; background: #ffffff; box-shadow: var(--shadow-sm); transition: .15s; }
+        .item-carro:hover { border-color: #c7d2fe; }
+        .cant-badge { border-radius: 6px; }
+        .btn-prod { border-radius: 12px; border: 1px solid #e2e8f0; transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease; }
+        .btn-prod:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+        .btn-prod:active { transform: scale(.97); }
+        .input-tpv { border-radius: 10px; transition: border-color .15s, box-shadow .15s; }
+        .input-tpv:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(67,56,202,.15); }
+        .modal { background: rgba(15,23,42,.55); backdrop-filter: blur(3px); }
+        .modal-content { border-radius: 18px; box-shadow: 0 20px 40px rgba(15,23,42,.25); }
+        .factura-hoja { border-radius: var(--radius); }
+        #hist-resumen { color: var(--success); }
+        h2 { letter-spacing: .3px; }
+        .ticket-recuadro { border-radius: 4px; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+
+    <div class="top-bar">
+        <h2 id="header-emp">CARGANDO...</h2>
+        <div style="display:flex; align-items:center; gap: 10px;">
+            <button class="btn" style="background:var(--dark); font-size:0.8rem; padding: 5px 10px;" onclick="togglePantallaCompleta()" title="Pantalla Completa">⛶ PANTALLA</button>
+            <button id="btn-sincro" class="btn" style="background:var(--primary); font-size:0.8rem; padding: 5px 10px;" onclick="sincronizarConNube()">🔄 SINCRO</button>
+            <div id="reloj" style="font-size: 1.3rem; font-weight: 900; color: var(--primary);">00:00:00</div>
+        </div>
+    </div>
+
+    <!-- INICIO -->
+    <div id="sec-inicio" class="pantalla active">
+        <div class="grid-inicio">
+            <button class="btn btn-inicio-lg" style="background:var(--primary);" onclick="nuevaVenta()">🛒 VENTA NUEVA</button>
+            <button class="btn btn-inicio-md" style="background:var(--warning);" onclick="nav('sec-encargos')">📦 ENCARGOS</button>
+            <button class="btn btn-inicio-md" style="background:#0284c7;" onclick="nav('sec-presupuestos')">📋 PRESUPUESTOS</button>
+            <button class="btn btn-inicio-md" style="background:var(--success);" onclick="nav('sec-historial')">📊 HISTORIAL</button>
+            <button class="btn btn-inicio-md" style="background:var(--dark);" onclick="nav('sec-articulos')">📦 PRODUCTOS</button>
+            <button class="btn btn-inicio-md" style="background:#64748b;" onclick="abrirPin('sec-tienda')">⚙️ AJUSTES</button>
+        </div>
+    </div>
+
+    <!-- VENTAS -->
+    <div id="sec-ventas" class="pantalla">
+        <div class="layout-ventas">
+            <div class="col-carrito">
+                <div class="carro-header">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 4px;">
+                        <span style="font-size: 0.8rem; color: #cbd5e1; font-weight: bold;">Nº DOC:</span>
+                        <b id="v-num-tkt" style="color:var(--warning); font-size: 1.1rem;">001</b>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div style="font-weight:bold; font-size:0.9rem;">CLIENTE: <span id="v-cli-nom">VENTA AL PÚBLICO</span></div>
+                        <button class="btn" style="background: #ffffff33; padding: 2px 6px; font-size: 0.75rem;" onclick="abrirModal('m-cliente')">✏️ Editar</button>
+                    </div>
+                </div>
+                <div id="v-carro-list" class="carro-list"></div>
+                <div class="carro-footer">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <div>
+                            <b style="font-size: 0.85rem; color: #64748b;">TOTAL</b>
+                            <div id="v-desc-lbl" style="font-size: 0.75rem; color: var(--danger); font-weight: bold; display: none;">DTO APLICADO</div>
+                        </div>
+                        <b id="v-total">0.00€</b>
+                    </div>
+                    
+                    <div style="display:flex; gap: 6px;">
+                        <button class="btn" style="background:var(--success); flex: 1; padding: 10px; font-size: 1.1rem;" onclick="abrirCobro()">💰 COBRAR</button>
+                        <button class="btn" style="background:#0284c7; width: 45px; font-size: 1.1rem;" title="Aplicar Descuento" onclick="abrirModal('m-descuento')">🏷️</button>
+                    </div>
+                    
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px; margin-top:6px;">
+                        <button class="btn" style="background:var(--warning); padding: 6px; font-size: 0.75rem;" onclick="guardarDocumentoGenerico('ENCARGO')">📦 ENCARGO</button>
+                        <button class="btn" style="background:#0284c7; padding: 6px; font-size: 0.75rem;" onclick="guardarDocumentoGenerico('PRESUPUESTO')">📋 PRESUPUESTOS</button>
+                    </div>
+
+                    <button class="btn" style="background:var(--danger); width: 100%; margin-top: 6px; padding: 6px;" onclick="nav('sec-inicio')">❌ SALIR</button>
+                </div>
+            </div>
+            <div style="display:flex; flex-direction:column; overflow:hidden;">
+                <div id="v-cats" style="display:flex; gap:6px; overflow-x:auto; padding-bottom:8px;"></div>
+                <div id="v-prods" class="prod-grid" style="flex:1; overflow-y:auto;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ENCARGOS GUARDADOS -->
+    <div id="sec-encargos" class="pantalla">
+        <div style="display:flex; justify-content:space-between; margin-bottom:15px; align-items:center;">
+            <h2>📦 ENCARGOS GUARDADOS</h2>
+            <button class="btn" style="background:var(--dark); padding: 10px 15px;" onclick="nav('sec-inicio')">⬅️ VOLVER AL INICIO</button>
+        </div>
+        <div id="encargos-list" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:12px;"></div>
+    </div>
+
+    <!-- PRESUPUESTOS GUARDADOS -->
+    <div id="sec-presupuestos" class="pantalla">
+        <div style="display:flex; justify-content:space-between; margin-bottom:15px; align-items:center;">
+            <h2>📋 PRESUPUESTOS GUARDADOS</h2>
+            <button class="btn" style="background:var(--dark); padding: 10px 15px;" onclick="nav('sec-inicio')">⬅️ VOLVER AL INICIO</button>
+        </div>
+        <div id="presupuestos-list" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:12px;"></div>
+    </div>
+
+    <!-- HISTORIAL -->
+    <div id="sec-historial" class="pantalla">
+        <div style="display:flex; justify-content:space-between; margin-bottom:15px; align-items:center; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <h2>📊 HISTORIAL DE VENTAS</h2>
+                <span id="hist-resumen" style="font-weight: bold; color: var(--success); font-size: 1rem;">Total Ventas: 0.00€</span>
+            </div>
+            <div style="display:flex; gap:10px; align-items:center;">
+                <input type="text" id="hist-buscador" class="input-tpv" placeholder="🔍 Buscar..." style="margin:0; width: 220px;" oninput="renderHistorial()">
+                <button class="btn" style="background:var(--dark); padding: 8px 15px;" onclick="nav('sec-inicio')">⬅️ INICIO</button>
+            </div>
+        </div>
+        <div id="historial-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <!-- PRODUCTOS -->
+    <div id="sec-articulos" class="pantalla">
+        <div style="display:flex; justify-content:space-between; margin-bottom:15px;"><h2>📦 GESTIÓN DE PRODUCTOS Y CATEGORÍAS</h2><button class="btn" style="background:var(--dark)" onclick="cancelarEdicionProd(); nav('sec-inicio')">VOLVER AL INICIO</button></div>
+        <div style="display:grid; grid-template-columns: 320px 1fr; gap:20px;">
+            <div style="background:white; padding:20px; border-radius:10px; border:1px solid #ddd; height: fit-content;">
+                <h3 id="form-prod-titulo">Nuevo Producto</h3>
+                <input type="hidden" id="p-id-edit" value="">
+                
+                <label>Nombre</label><input type="text" id="p-nom" class="input-tpv" placeholder="Ej: Pin Empresa">
+                <label>Precio Estándar (€)</label><input type="number" id="p-pre" class="input-tpv" step="0.01" placeholder="1.10">
+                <label>Categoría</label><select id="p-cat" class="input-tpv"></select>
+                <label style="display:flex; align-items:center; gap:6px; margin:6px 0;"><input type="checkbox" id="p-es-carpeta" onchange="toggleCarpetaForm()"> 📁 Crear como carpeta (agrupa productos)</label>
+                <label>Guardar dentro de carpeta</label>
+                <select id="p-carpeta" class="input-tpv"></select>
+                
+                <hr style="margin:12px 0; border:0; border-top:1px solid #e2e8f0;">
+                <h4 style="font-size:0.9rem; color:var(--primary); margin-bottom:6px;">⚙️ Precios por Volumen / Rangos (Opcional)</h4>
+                <label style="font-size:0.8rem;">Cantidad mínima para rebaja</label>
+                <input type="number" id="p-rango-cant" class="input-tpv" placeholder="Ej: 25">
+                <label style="font-size:0.8rem;">Precio rebajado unitario (€)</label>
+                <input type="number" id="p-rango-precio" class="input-tpv" step="0.01" placeholder="1.00">
+
+                <button class="btn" style="background:var(--success); width:100%; margin-top:10px; padding:12px;" id="btn-guardar-prod" onclick="crearOEditarProd()">＋ AÑADIR PRODUCTO</button>
+                <button class="btn" style="background:#64748b; width:100%; margin-top:5px; display:none;" id="btn-cancelar-edit-prod" onclick="cancelarEdicionProd()">CANCELAR EDICIÓN</button>
+                
+                <hr style="margin:20px 0">
+                <label>Nueva Categoría</label><input type="text" id="c-nom" class="input-tpv" placeholder="Ej: Pines">
+                <button class="btn" style="background:var(--primary); width:100%; margin-top:5px" onclick="crearCat()">CREAR CATEGORÍA</button>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:15px; overflow-y:auto; max-height: 75vh;">
+                <div style="background:white; padding:15px; border-radius:10px; border:1px solid #ddd;">
+                    <h3 style="margin-bottom: 10px; color: var(--primary);">📂 Listado de Categorías</h3>
+                    <div id="lista-categorias-gestion" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+                </div>
+                <div style="background:white; padding:15px; border-radius:10px; border:1px solid #ddd;">
+                    <h3 style="margin-bottom: 10px; color: var(--primary);">📦 Listado de Productos</h3>
+                    <div id="lista-gestion"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONFIGURACIÓN -->
+    <div id="sec-tienda" class="pantalla">
+        <div style="max-width: 600px; margin: auto; background:white; padding:25px; border-radius:12px; border:1px solid #ddd; display: flex; flex-direction: column; gap: 12px;">
+            <h2>⚙️ CONFIGURACIÓN DEL SISTEMA</h2>
+            
+            <hr style="border: 1px solid #cbd5e1; margin: 5px 0;">
+            <h3 style="color: var(--primary);">💾 COPIAS DE SEGURIDAD (ANTIPÉRDIDAS)</h3>
+            <p style="font-size: 0.85rem; color: #64748b;">Descarga tus datos antes de actualizar o cambiar de ordenador, y cárgalos para no perder nada.</p>
+            <div style="display: flex; gap: 10px;">
+                <button class="btn" style="background:var(--success); flex: 1;" onclick="exportarDatos()">📥 DESCARGAR DATOS</button>
+                <button class="btn" style="background:var(--warning); flex: 1;" onclick="document.getElementById('import-file').click()">📤 CARGAR DATOS</button>
+                <input type="file" id="import-file" style="display:none;" accept=".json" onchange="importarDatos(event)">
+            </div>
+            <hr style="border: 1px solid #cbd5e1; margin: 5px 0;">
+
+            <label style="color: var(--primary); font-weight: bold;">🌐 URL Google Apps Script (Servidor Nube)</label>
+            <input type="text" id="cfg-script-url" class="input-tpv" placeholder="https://script.google.com/macros/s/.../exec">
+            
+            <label>Nombre del Negocio</label><input type="text" id="cfg-emp" class="input-tpv">
+            <label>Dirección</label><input type="text" id="cfg-dir" class="input-tpv">
+            <label>NIF / CIF</label><input type="text" id="cfg-cif" class="input-tpv">
+            <label>IVA Aplicable (%)</label><input type="number" id="cfg-iva" class="input-tpv">
+            <label>PIN de Seguridad</label><input type="password" id="cfg-pin" class="input-tpv" maxlength="4">
+            
+            <hr style="border: 1px solid #cbd5e1; margin: 5px 0;">
+            <h3 style="color: var(--primary);">✏️ EDICIÓN PIE DE TICKET Y FIRMA</h3>
+            
+            <label>Texto Libre para el Pie de Página</label>
+            <textarea id="cfg-pie" class="input-tpv" rows="2" style="resize: none; font-family: monospace;"></textarea>
+            
+            <label>Enlace URL para Código QR</label>
+            <input type="text" id="cfg-qr-url" class="input-tpv">
+
+            <label>Firma (Sube una imagen de tu firma para Presupuestos)</label>
+            <input type="file" id="cfg-firma-file" class="input-tpv" accept="image/*" onchange="cargarFirma(event)">
+            <input type="hidden" id="cfg-firma-b64">
+            <img id="firma-preview" src="" style="max-width: 200px; max-height: 80px; display: none; margin-top: 5px; border: 1px solid #cbd5e1; padding: 4px; border-radius: 4px; background: white;">
+            
+            <label style="margin-top: 10px;">Ajustar Altura QR</label>
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <button class="btn" style="background: var(--dark); flex: 1;" onclick="ajustarMargenQr(-5)">▲ SUBIR QR</button>
+                <span id="lbl-margen-qr" style="font-weight: bold; font-size: 1rem; width: 60px; text-align: center;">15px</span>
+                <button class="btn" style="background: var(--dark); flex: 1;" onclick="ajustarMargenQr(5)">▼ BAJAR QR</button>
+            </div>
+
+            <hr style="border: 1px solid #cbd5e1; margin: 5px 0;">
+
+            <button class="btn" style="background: var(--danger); padding: 10px;" onclick="resetearContadorPedido()">🔄 RESETEAR NÚMERO DE DOCUMENTO A 1</button>
+            <button id="btn-guardar-cfg" class="btn" style="background:var(--success); width:100%; margin-top:10px; height: 45px; font-size: 1rem;" onclick="guardarCfg()">GUARDAR CONFIGURACIÓN</button>
+        </div>
+    </div>
+
+    <!-- MODAL EDITAR CANTIDAD -->
+    <div id="m-cant" class="modal">
+        <div class="modal-content" style="text-align: center; max-width: 280px;">
+            <h3>EDITAR CANTIDAD</h3>
+            <p style="color: #64748b; font-size: 0.85rem; margin-bottom: 10px;">Escribe la cantidad exacta:</p>
+            <input type="number" id="in-cant-val" class="input-tpv" min="1" style="font-size: 1.5rem; text-align: center; height: 50px;">
+            <input type="hidden" id="in-cant-idx">
+            <button class="btn" style="background:var(--success); width:100%; padding:12px; font-size: 1.1rem; margin-top: 10px;" onclick="guardarCant()">✅ GUARDAR CANTIDAD</button>
+            <button class="btn" style="background:#64748b; width:100%; padding:10px; margin-top:8px;" onclick="cerrarModalActual()">CANCELAR</button>
+        </div>
+    </div>
+
+    <!-- MODAL EDITAR CATEGORÍA -->
+    <div id="m-edit-cat" class="modal">
+        <div class="modal-content" style="max-width: 320px;">
+            <h3>EDITAR CATEGORÍA</h3>
+            <p style="color: #64748b; font-size: 0.85rem; margin-bottom: 10px;">Cambia el nombre de la categoría:</p>
+            <input type="text" id="in-cat-nombre-vieja" style="display:none;">
+            <input type="text" id="in-cat-nombre-nueva" class="input-tpv">
+            <button class="btn" style="background:var(--success); width:100%; padding:10px; margin-top:8px;" onclick="guardarEdicionCat()">💾 GUARDAR</button>
+            <button class="btn" style="background:#64748b; width:100%; padding:8px; margin-top:5px;" onclick="cerrarModalActual()">CANCELAR</button>
+        </div>
+    </div>
+
+    <!-- MODAL CLIENTE -->
+    <div id="m-cliente" class="modal">
+        <div class="modal-content">
+            <h3>Identificación del Cliente</h3>
+            <p style="font-size: 0.85rem; color: #666; margin-bottom: 10px;">Puedes poner: Rocío, Pepe, Familia, Amigos o el Nombre de la persona.</p>
+            <input type="text" id="in-cli" class="input-tpv" placeholder="Ej: VENTA AL PÚBLICO / ROCÍO / PEPE">
+            <button class="btn" style="background:var(--success); width:100%; padding:12px;" onclick="setCli()">GUARDAR NOMBRE</button>
+        </div>
+    </div>
+    
+    <!-- MODAL OBSERVACIÓN -->
+    <div id="m-obs" class="modal"><div class="modal-content"><h3>Añadir Observación</h3><input type="text" id="in-obs" class="input-tpv"><input type="hidden" id="in-obs-index"><button class="btn" style="background:var(--success); width:100%; padding:10px;" onclick="guardarObs()">AÑADIR</button><button class="btn" style="background:#64748b; width:100%; margin-top:5px;" onclick="cerrarModalActual()">CANCELAR</button></div></div>
+    
+    <!-- MODAL PIN -->
+    <div id="m-pin" class="modal"><div class="modal-content" style="text-align:center; max-width:300px;"><b>INTRODUCE PIN</b><div id="pin-dots" style="font-size:2.5rem; margin:10px 0; letter-spacing: 6px; color: var(--primary);">****</div><div id="pin-pad" style="display:grid; grid-template-columns: repeat(3, 1fr); gap:10px;"></div></div></div>
+    
+    <!-- MODAL DESCUENTOS -->
+    <div id="m-descuento" class="modal">
+        <div class="modal-content" style="text-align: center;">
+            <h3>🏷️ APLICAR DESCUENTO</h3>
+            <p style="color:#555; margin-bottom:12px;">Selecciona el descuento para esta venta:</p>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:12px;">
+                <button class="btn" style="background:var(--primary); padding:12px; font-size:1.1rem;" onclick="aplicarDescuento(5)">5%</button>
+                <button class="btn" style="background:var(--primary); padding:12px; font-size:1.1rem;" onclick="aplicarDescuento(10)">10%</button>
+                <button class="btn" style="background:var(--primary); padding:12px; font-size:1.1rem;" onclick="aplicarDescuento(15)">15%</button>
+                <button class="btn" style="background:var(--primary); padding:12px; font-size:1.1rem;" onclick="aplicarDescuento(20)">20%</button>
+            </div>
+            <button class="btn" style="background:var(--danger); width:100%; padding:8px; margin-bottom:6px;" onclick="aplicarDescuento(0)">❌ SIN DESCUENTO</button>
+            <button class="btn" style="background:#64748b; width:100%; padding:8px;" onclick="cerrarModalActual()">VOLVER ATRÁS</button>
+        </div>
+    </div>
+
+    <!-- MODAL COBRO -->
+    <div id="m-cobro" class="modal">
+        <div class="modal-content" style="max-width: 680px;">
+            <div style="display:grid; grid-template-columns: 1fr 280px; gap:20px;">
+                <div>
+                    <h2>FINALIZAR OPERACIÓN</h2>
+                    <p style="color: #64748b; font-size: 0.85rem; margin-top: 4px;">Selecciona cómo deseas emitir el documento:</p>
+                    <div style="display:grid; gap:8px; margin-top:15px;">
+                        <button class="btn" style="background:var(--success); height:42px; font-size: 0.95rem;" onclick="preguntarTipoTicket()">📄 TICKET (NORMAL / REGALO)</button>
+                        <button class="btn" style="background:#0284c7; height:42px; font-size: 0.95rem;" onclick="finalizarVenta('PRESUPUESTO', false)">📋 PRESUPUESTO (VISTA PREVIA)</button>
+                        <hr style="border: 0; border-top: 1px solid #cbd5e1; margin: 4px 0;">
+                        <button class="btn" style="background:var(--warning); height:38px; font-size: 0.85rem;" onclick="guardarDocumentoGenerico('ENCARGO')">📦 GUARDAR COMO ENCARGO</button>
+                        <button class="btn" style="background:#475569; height:38px; font-size: 0.85rem;" onclick="guardarDocumentoGenerico('PRESUPUESTO')">💾 SÓLO GUARDAR PRESUPUESTO</button>
+                        <div style="display: flex; gap: 6px; margin-top: 4px;">
+                            <button class="btn" style="background:#25D366; flex: 1; height: 38px; font-size: 0.85rem;" onclick="abrirModalWhatsAppCobro()">💬 WHATSAPP</button>
+                            <button class="btn" style="background:var(--danger); flex: 1; height: 38px; font-size: 0.85rem;" onclick="cerrarModalActual()">❌ CERRAR Y GUARDAR</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="pre-tkt" style="transform: scale(0.9); transform-origin: top center; overflow: hidden; max-height: 400px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL SELECCIÓN TIPO TICKET (NORMAL O REGALO) -->
+    <div id="m-tipo-ticket" class="modal">
+        <div class="modal-content" style="text-align: center; max-width: 350px;">
+            <h3>🎁 TIPO DE TICKET</h3>
+            <p style="color: #555; margin: 10px 0;">¿Qué tipo de ticket deseas emitir?</p>
+            <div style="display: grid; gap: 10px; margin-top: 15px;">
+                <button class="btn" style="background: var(--success); padding: 12px; font-size: 1rem;" onclick="ejecutarVentaTicketSeleccionado(false)">📄 TICKET NORMAL</button>
+                <button class="btn" style="background: var(--primary); padding: 12px; font-size: 1rem;" onclick="ejecutarVentaTicketSeleccionado(true)">🎁 TICKET REGALO</button>
+                <button class="btn" style="background: var(--danger); padding: 8px; margin-top: 5px;" onclick="cerrarModalActual()">VOLVER</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL WHATSAPP -->
+    <div id="m-whatsapp" class="modal">
+        <div class="modal-content">
+            <h3>💬 ENVIAR POR WHATSAPP</h3>
+            <p style="margin-bottom: 10px; color: #555;">Confirma los datos para enviar el comprobante por WhatsApp:</p>
+            
+            <label><b>Nombre del Destinatario:</b></label>
+            <input type="text" id="ws-nombre" class="input-tpv" placeholder="Ej: Rocío, Pepe, María...">
+            
+            <label><b>Número de Teléfono (con prefijo):</b></label>
+            <input type="text" id="ws-telefono" class="input-tpv" placeholder="Ej: 34612345678">
+            
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px;">
+                <button class="btn" style="background:#25D366; padding: 10px; font-size:0.95rem;" onclick="enviarWhatsAppAccion()">📲 ENVIAR</button>
+                <button class="btn" style="background:#64748b;" onclick="cerrarModalActual()">CANCELAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- VISOR DE DOCUMENTOS -->
+    <div id="m-doc" class="modal">
+        <div style="background:white; width:100%; height:100%; overflow:auto; padding:20px;">
+            <div style="display:flex; justify-content:center; gap:10px; margin-bottom:15px; flex-wrap: wrap;" class="no-print">
+                <button class="btn" style="background:var(--success); padding: 10px 18px;" onclick="window.print()">🖨️ IMPRIMIR</button>
+                <button class="btn" style="background:var(--primary); padding: 10px 18px;" onclick="descargarTicketComoPdfMini()">📥 DESCARGAR PDF</button>
+                <button class="btn" style="background:#7c3aed; padding: 10px 18px;" onclick="compartirTicketImagen()">🖨️ TINY PRINT (ANDROID)</button>
+                <button class="btn" style="background:#25D366; padding: 10px 18px;" onclick="abrirModalWhatsAppDirecto(docActual)">💬 WHATSAPP</button>
+                <button class="btn" style="background:var(--danger); padding: 10px 18px;" onclick="cerrarVisorDocumento()">❌ CERRAR / VOLVER</button>
+            </div>
+            <div id="render-doc"></div>
+        </div>
+    </div>
+
+    <script>
+        const KEY = 'TV_ESTABLE_V85 - TPV TOTAL DEFINITIVO';
+        let db = JSON.parse(localStorage.getItem(KEY)) || {
+            articulos: [], cats: ["GENERAL"], historial: [], encargos: [], presupuestos: [],
+            cfg: { emp: "IMPRESIONES JAVIER 3D", dir: "CALLE COMERCIO 1", cif: "B00000000", pin: "1234", iva: 21, count: 1, pie: "¡GRACIAS POR SU VISITA!", qrUrl: "", qrMargin: 15, scriptUrl: "", firmaBase64: "" }
+        };
+
+        if(!db.encargos) db.encargos = [];
+        if(!db.presupuestos) db.presupuestos = [];
+        if(!db.historial) db.historial = [];
+        if(!db.cats) db.cats = ["GENERAL"];
+
+        let carro = JSON.parse(localStorage.getItem(KEY + '_carro')) || [];
+        let cliNom = localStorage.getItem(KEY + '_cli') || "VENTA AL PÚBLICO";
+        let descuentoPorcentaje = parseFloat(localStorage.getItem(KEY + '_dto')) || 0;
+        let docOrigenId = localStorage.getItem(KEY + '_origenId') || null;
+        let docOrigenTipo = localStorage.getItem(KEY + '_origenTipo') || null;
+        
+        let targetSec = "";
+        let pinIn = "";
+        let docActual = null;
+
+        function saveDB() {
+            localStorage.setItem(KEY, JSON.stringify(db));
+        }
+
+        function guardarEstadoVentaLocal() {
+            localStorage.setItem(KEY + '_carro', JSON.stringify(carro));
+            localStorage.setItem(KEY + '_cli', cliNom);
+            localStorage.setItem(KEY + '_dto', descuentoPorcentaje);
+            if(docOrigenId) localStorage.setItem(KEY + '_origenId', docOrigenId); else localStorage.removeItem(KEY + '_origenId');
+            if(docOrigenTipo) localStorage.setItem(KEY + '_origenTipo', docOrigenTipo); else localStorage.removeItem(KEY + '_origenTipo');
+        }
+
+        function init() {
+            actualizarReloj();
+            setInterval(actualizarReloj, 1000);
+            renderHeader();
+            renderProdsVenta();
+            renderGestionProds();
+            cargarCfgCampos();
+            actualizarCarroUI();
+        }
+
+        function actualizarReloj() {
+            const h = new Date();
+            document.getElementById('reloj').innerText = h.toLocaleTimeString();
+        }
+
+        function renderHeader() {
+            document.getElementById('header-emp').innerText = db.cfg.emp || "TV_ESTABLE_V86";
+        }
+
+        function nav(secId) {
+            document.querySelectorAll('.pantalla').forEach(p => p.classList.remove('active'));
+            document.getElementById(secId).classList.add('active');
+            if(secId === 'sec-encargos') renderEncargos();
+            if(secId === 'sec-presupuestos') renderPresupuestos();
+            if(secId === 'sec-historial') renderHistorial();
+            if(secId === 'sec-articulos') renderGestionProds();
+        }
+
+        function nuevaVenta() {
+            carro = [];
+            cliNom = "VENTA AL PÚBLICO";
+            descuentoPorcentaje = 0;
+            docOrigenId = null;
+            docOrigenTipo = null;
+            guardarEstadoVentaLocal();
+            actualizarCarroUI();
+            nav('sec-ventas');
+        }
+
+        function setCli() {
+            let val = document.getElementById('in-cli').value.trim();
+            cliNom = val ? val.toUpperCase() : "VENTA AL PÚBLICO";
+            document.getElementById('v-cli-nom').innerText = cliNom;
+            guardarEstadoVentaLocal();
+            cerrarModalActual();
+        }
+
+        function aplicarDescuento(porcentaje) {
+            descuentoPorcentaje = porcentaje;
+            guardarEstadoVentaLocal();
+            actualizarCarroUI();
+            cerrarModalActual();
+        }
+
+        function calcularPrecioItem(p, cant) {
+            if (p.rangoCant && p.rangoPrecio && cant >= p.rangoCant) {
+                return p.rangoPrecio;
+            }
+            return p.precio;
+        }
+
+        function agregarAlCarro(p) {
+            let item = carro.find(x => x.id === p.id);
+            if(item) {
+                item.cant++;
+            } else {
+                carro.push({ ...p, cant: 1, obs: "" });
+            }
+            recalcularPreciosCarro();
+            guardarEstadoVentaLocal();
+            actualizarCarroUI();
+        }
+
+        function recalcularPreciosCarro() {
+            carro.forEach(item => {
+                item.precio = calcularPrecioItem(item, item.cant);
+            });
+        }
+
+        function cambiarCantItem(idx, delta) {
+            carro[idx].cant += delta;
+            if(carro[idx].cant <= 0) {
+                carro.splice(idx, 1);
+            } else {
+                carro[idx].precio = calcularPrecioItem(carro[idx], carro[idx].cant);
+            }
+            guardarEstadoVentaLocal();
+            actualizarCarroUI();
+        }
+
+        function abrirModalCant(idx) {
+            document.getElementById('in-cant-idx').value = idx;
+            document.getElementById('in-cant-val').value = carro[idx].cant;
+            abrirModal('m-cant');
+        }
+
+        function guardarCant() {
+            let idx = document.getElementById('in-cant-idx').value;
+            let val = parseInt(document.getElementById('in-cant-val').value);
+            if (val > 0) {
+                carro[idx].cant = val;
+                carro[idx].precio = calcularPrecioItem(carro[idx], val);
+            } else {
+                carro.splice(idx, 1);
+            }
+            guardarEstadoVentaLocal();
+            actualizarCarroUI();
+            cerrarModalActual();
+        }
+
+        function abrirObs(idx) {
+            document.getElementById('in-obs-index').value = idx;
+            document.getElementById('in-obs').value = carro[idx].obs || "";
+            abrirModal('m-obs');
+        }
+
+        function guardarObs() {
+            let idx = document.getElementById('in-obs-index').value;
+            carro[idx].obs = document.getElementById('in-obs').value.trim();
+            guardarEstadoVentaLocal();
+            actualizarCarroUI();
+            cerrarModalActual();
+        }
+
+        function calcularTotales() {
+            let subtotal = carro.reduce((s, x) => s + (x.precio * x.cant), 0);
+            let montoDescuento = subtotal * (descuentoPorcentaje / 100);
+            let total = subtotal - montoDescuento;
+            return { subtotal, montoDescuento, total };
+        }
+
+        function actualizarCarroUI() {
+            document.getElementById('v-num-tkt').innerText = String(db.cfg.count).padStart(3, '0');
+            document.getElementById('v-cli-nom').innerText = cliNom;
+            let container = document.getElementById('v-carro-list');
+            container.innerHTML = "";
+
+            carro.forEach((item, idx) => {
+                let div = document.createElement('div');
+                div.className = "item-carro";
+                div.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <span class="cant-badge" onclick="cambiarCantItem(${idx}, 1)">+</span>
+                            <span class="cant-badge" style="background:var(--danger)" onclick="cambiarCantItem(${idx}, -1)">-</span>
+                            <b>${item.nombre} <span style="cursor:pointer; color:var(--primary); font-size:1.1rem; border-bottom:1px dashed;" onclick="abrirModalCant(${idx})">x${item.cant}</span></b>
+                        </div>
+                        <b>${(item.precio * item.cant).toFixed(2)}€</b>
+                    </div>
+                    ${item.obs ? `<span class="obs-texto">✏️ ${item.obs}</span>` : ''}
+                    <button class="btn-obs" onclick="abrirObs(${idx})">📝 Nota</button>
+                `;
+                container.appendChild(div);
+            });
+
+            let { subtotal, montoDescuento, total } = calcularTotales();
+            document.getElementById('v-total').innerText = total.toFixed(2) + "€";
+            
+            let lblDesc = document.getElementById('v-desc-lbl');
+            if(descuentoPorcentaje > 0) {
+                lblDesc.style.display = "block";
+                lblDesc.innerText = `DTO APLICADO: ${descuentoPorcentaje}% (-${montoDescuento.toFixed(2)}€)`;
+            } else {
+                lblDesc.style.display = "none";
+            }
+        }
+
+        function esNivelPrincipal(p) {
+            return !p.grupo || !db.articulos.some(x => x.id == p.grupo && x.esCarpeta);
+        }
+
+        function productosDeCarpeta(idCarpeta) {
+            return db.articulos.filter(x => x.grupo == idCarpeta && !x.esCarpeta && !x.oculto);
+        }
+
+        function ordenarParaGestion() {
+            let out = [];
+            db.articulos.filter(esNivelPrincipal).forEach(p => {
+                out.push(p);
+                if (p.esCarpeta) db.articulos.filter(x => x.grupo == p.id).forEach(h => out.push(h));
+            });
+            return out;
+        }
+
+        function renderSelectCarpetas(idExcluir = null) {
+            let sel = document.getElementById('p-carpeta');
+            let valorActual = sel.value;
+            let carpetas = db.articulos.filter(x => x.esCarpeta && x.id != idExcluir);
+            sel.innerHTML = `<option value="">— Ninguna (nivel principal) —</option>` +
+                carpetas.map(c => `<option value="${c.id}">📁 ${c.nombre}</option>`).join('');
+            sel.value = valorActual;
+        }
+
+        function toggleCarpetaForm() {
+            let esCarpeta = document.getElementById('p-es-carpeta').checked;
+            document.getElementById('p-pre').disabled = esCarpeta;
+            document.getElementById('p-rango-cant').disabled = esCarpeta;
+            document.getElementById('p-rango-precio').disabled = esCarpeta;
+            if (esCarpeta) document.getElementById('p-carpeta').value = "";
+            document.getElementById('p-carpeta').disabled = esCarpeta;
+        }
+
+        function abrirCarpeta(idCarpeta) {
+            let carpeta = db.articulos.find(x => x.id == idCarpeta);
+            if (!carpeta) return;
+            document.getElementById('m-carpeta-tit').innerText = "📁 " + carpeta.nombre;
+            let lista = document.getElementById('m-carpeta-lista');
+            let hijos = productosDeCarpeta(idCarpeta);
+            lista.innerHTML = hijos.length ? "" : "<p style='color:#666; grid-column: span 2;'>Esta carpeta no tiene productos.</p>";
+            hijos.forEach(h => {
+                let btn = document.createElement('button');
+                btn.className = "btn-prod";
+                btn.onclick = () => { agregarAlCarro(h); cerrarModalActual(); };
+                btn.innerHTML = `<b>${h.nombre}</b><span>${h.precio.toFixed(2)}€</span>`;
+                lista.appendChild(btn);
+            });
+            abrirModal('m-carpeta');
+        }
+
+        function renderProdsVenta(catFiltro = "TODAS") {
+            let catContainer = document.getElementById('v-cats');
+            catContainer.innerHTML = `<button class="btn" style="background:${catFiltro === 'TODAS' ? 'var(--primary)' : '#64748b'}; font-size:0.8rem; padding: 5px 10px;" onclick="renderProdsVenta('TODAS')">TODAS</button>`;
+            db.cats.forEach(c => {
+                catContainer.innerHTML += `<button class="btn" style="background:${catFiltro === c ? 'var(--primary)' : '#64748b'}; font-size:0.8rem; padding: 5px 10px;" onclick="renderProdsVenta('${c}')">${c}</button>`;
+            });
+
+            let grid = document.getElementById('v-prods');
+            grid.innerHTML = "";
+            let filtrados = db.articulos.filter(x => !x.oculto && esNivelPrincipal(x));
+            filtrados = catFiltro === 'TODAS' ? filtrados : filtrados.filter(x => x.cat === catFiltro);
+
+            filtrados.forEach(p => {
+                let btn = document.createElement('button');
+                btn.className = "btn-prod";
+                btn.onclick = () => p.esCarpeta ? abrirCarpeta(p.id) : agregarAlCarro(p);
+                btn.innerHTML = p.esCarpeta ? `<b>📁 ${p.nombre}</b><span>${productosDeCarpeta(p.id).length} productos</span>` : `<b>${p.nombre}</b><span>${p.precio.toFixed(2)}€</span>`;
+                grid.appendChild(btn);
+            });
+        }
+
+        function abrirCobro() {
+            if(carro.length === 0) return;
+            let { total } = calcularTotales();
+            let preview = generarHtmlTicket({
+                numDoc: String(db.cfg.count).padStart(3, '0'),
+                tipo: 'TICKET',
+                fecha: new Date().toLocaleString(),
+                cliente: cliNom,
+                items: carro,
+                descuentoPorcentaje,
+                total,
+                esRegalo: false
+            });
+            document.getElementById('pre-tkt').innerHTML = preview;
+            abrirModal('m-cobro');
+        }
+
+        function preguntarTipoTicket() {
+            cerrarModalActual();
+            abrirModal('m-tipo-ticket');
+        }
+
+        function ejecutarVentaTicketSeleccionado(esRegalo) {
+            cerrarModalActual();
+            finalizarVenta('TICKET', esRegalo);
+        }
+
+        function generarHtmlTicket(datos) {
+            let esRegalo = datos.esRegalo || false;
+            let subtotal = esRegalo ? 0 : (datos.items ? datos.items.reduce((s, x) => s + (x.precio * x.cant), 0) : datos.total);
+            let montoDescuento = esRegalo ? 0 : (subtotal * ((datos.descuentoPorcentaje || 0) / 100));
+            let total = esRegalo ? 0 : datos.total;
+
+            let lineasItems = (datos.items || []).map(i => `
+                <div class="ticket-fila">
+                    <span>${i.nombre} x${i.cant}</span>
+                    <span>${esRegalo ? '0,00€' : (i.precio * i.cant).toFixed(2) + '€'}</span>
+                </div>
+                ${i.obs && !esRegalo ? `<span class="ticket-obs-linea">(${i.obs})</span>` : ''}
+            `).join('');
+
+            return `
+                <div class="ticket-recuadro">
+                    <h3>${db.cfg.emp}</h3>
+                    <div style="text-align:center; font-size:10px; margin-bottom:4px;">
+                        ${db.cfg.dir}<br>CIF: ${db.cfg.cif}
+                    </div>
+                    <div class="ticket-linea"></div>
+                    <div class="ticket-fila"><span>Nº ${datos.numDoc}</span><span>${esRegalo ? 'TICKET REGALO' : datos.tipo}</span></div>
+                    <div class="ticket-fila"><span>${datos.fecha}</span></div>
+                    <div class="ticket-fila"><span style="font-weight: bold; font-size: 12px;">${datos.cliente}</span></div>
+                    <div class="ticket-linea"></div>
+                    ${lineasItems}
+                    <div class="ticket-linea"></div>
+                    <div class="ticket-derecha-negrita">
+                        <div>SUBTOTAL: ${subtotal.toFixed(2)}€</div>
+                        ${!esRegalo && datos.descuentoPorcentaje > 0 ? `<div style="color:red;">DESCUENTO (${datos.descuentoPorcentaje}\%): -${montoDescuento.toFixed(2)}€</div>` : ''}
+                    </div>
+                    <div class="ticket-total-fila">
+                        <span>TOTAL FINAL:</span>
+                        <span>${total.toFixed(2)}€</span>
+                    </div>
+                    <div class="ticket-linea"></div>
+                    <div style="text-align:center; font-size:10px; margin-top:6px; font-weight:bold;">${esRegalo ? 'TICKET REGALO' : db.cfg.pie}</div>
+                </div>
+            `;
+        }
+
+        function generarHtmlPresupuesto(datos) {
+            let subtotal = datos.items ? datos.items.reduce((s, x) => s + (x.precio * x.cant), 0) : datos.total;
+            let montoDescuento = subtotal * ((datos.descuentoPorcentaje || 0) / 100);
+
+            let filas = (datos.items || []).map(i => `
+                <tr>
+                    <td><b>${i.nombre}</b>${i.obs ? `<br><small style="color:#666;">Nota: ${i.obs}</small>` : ''}</td>
+                    <td style="text-align:center;">${i.cant}</td>
+                    <td style="text-align:right;">${i.precio.toFixed(2)}€</td>
+                    <td style="text-align:right;">${(i.precio * i.cant).toFixed(2)}€</td>
+                </tr>
+            `).join('');
+
+            return `
+                <div class="factura-hoja">
+                    <div class="factura-header">
+                        <div class="factura-empresa">
+                            <h2>${db.cfg.emp}</h2>
+                            <p>${db.cfg.dir}</p>
+                            <p>NIF/CIF: ${db.cfg.cif}</p>
+                        </div>
+                        <div class="factura-titulo">
+                            <h1>${datos.tipo}</h1>
+                            <div class="factura-datos-meta">
+                                <div><b>Nº Documento:</b> #${datos.numDoc}</div>
+                                <div><b>Fecha:</b> ${datos.fecha}</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="factura-cliente">
+                        <b>CLIENTE / DESTINATARIO:</b> ${datos.cliente}
+                    </div>
+
+                    <table class="factura-tabla">
+                        <thead>
+                            <tr>
+                                <th>Descripción</th>
+                                <th style="text-align:center;">Cantidad</th>
+                                <th style="text-align:right;">Precio Unid.</th>
+                                <th style="text-align:right;">Importe</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${filas}
+                        </tbody>
+                    </table>
+
+                    <div class="factura-totales">
+                        <div><b>Subtotal Base:</b> ${subtotal.toFixed(2)}€</div>
+                        ${datos.descuentoPorcentaje > 0 ? `<div style="color:red;"><b>Descuento Aplicado (${datos.descuentoPorcentaje}\%):</b> -${montoDescuento.toFixed(2)}€</div>` : ''}
+                        <div class="factura-total-final">TOTAL PRESUPUESTO: ${datos.total.toFixed(2)}€</div>
+                    </div>
+
+                    <!-- ZONA DE FIRMA CON IMAGEN -->
+                    <div style="margin-top: 40px; display: flex; justify-content: flex-end;">
+                        <div style="text-align: center; border-top: 1px solid #000; padding-top: 6px; width: 220px; min-height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;">
+                            ${db.cfg.firmaBase64 ? `<img src="${db.cfg.firmaBase64}" style="max-width: 200px; max-height: 80px; margin-bottom: 5px;">` : '<b style="margin-bottom: 5px;">Firma</b>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function finalizarVenta(tipoEmision, esRegalo = false) {
+            let { subtotal, montoDescuento, total } = calcularTotales();
+            
+            if (docOrigenId && docOrigenTipo) {
+                db[docOrigenTipo] = db[docOrigenTipo].filter(x => x.id != docOrigenId);
+            }
+
+            let doc = {
+                id: Date.now(),
+                numDoc: String(db.cfg.count).padStart(3, '0'),
+                tipo: esRegalo ? 'TICKET REGALO' : tipoEmision,
+                fecha: new Date().toLocaleString(),
+                cliente: cliNom,
+                items: [...carro],
+                subtotal: esRegalo ? 0 : subtotal,
+                descuentoPorcentaje: esRegalo ? 0 : descuentoPorcentaje,
+                montoDescuento: esRegalo ? 0 : montoDescuento,
+                total: esRegalo ? 0 : total,
+                esRegalo: esRegalo,
+                wsEnviado: false,
+                wsDestinatario: ""
+            };
+
+            db.historial.unshift(doc);
+            db.cfg.count++;
+            saveDB();
+
+            nuevaVenta();
+            docActual = doc;
+            cerrarModalActual();
+            mostrarVisorDocumento(doc);
+        }
+
+        function guardarDocumentoGenerico(tipoDoc) {
+            if(carro.length === 0) return;
+            let { subtotal, montoDescuento, total } = calcularTotales();
+            
+            if (docOrigenId && docOrigenTipo) {
+                db[docOrigenTipo] = db[docOrigenTipo].filter(x => x.id != docOrigenId);
+            }
+
+            let doc = {
+                id: Date.now(),
+                numDoc: String(db.cfg.count).padStart(3, '0'),
+                tipo: tipoDoc,
+                fecha: new Date().toLocaleString(),
+                cliente: cliNom,
+                items: [...carro],
+                subtotal,
+                descuentoPorcentaje,
+                montoDescuento,
+                total,
+                esRegalo: false,
+                wsEnviado: false,
+                wsDestinatario: ""
+            };
+
+            if(tipoDoc === 'ENCARGO') db.encargos.unshift(doc);
+            if(tipoDoc === 'PRESUPUESTO') {
+                db.presupuestos.unshift(doc);
+                db.historial.unshift(doc);
+            }
+            
+            db.cfg.count++;
+            saveDB();
+            cerrarModalActual();
+            nuevaVenta();
+        }
+
+        function abrirModalWhatsAppCobro() {
+            if(carro.length === 0) return;
+            let { subtotal, montoDescuento, total } = calcularTotales();
+            docActual = {
+                id: Date.now(),
+                numDoc: String(db.cfg.count).padStart(3, '0'),
+                tipo: 'TICKET',
+                fecha: new Date().toLocaleString(),
+                cliente: cliNom,
+                items: [...carro],
+                total,
+                descuentoPorcentaje,
+                esRegalo: false
+            };
+            document.getElementById('ws-nombre').value = cliNom || "";
+            abrirModal('m-whatsapp');
+        }
+
+        function mostrarVisorDocumento(doc) {
+            docActual = doc;
+            let html = doc.tipo === 'PRESUPUESTO' ? generarHtmlPresupuesto(doc) : generarHtmlTicket(doc);
+            document.getElementById('render-doc').innerHTML = html;
+            abrirModal('m-doc');
+        }
+
+        async function compartirTicketImagen() {
+            const origen = document.querySelector('#render-doc .ticket-recuadro, #render-doc .factura-hoja') || document.getElementById('render-doc');
+            try {
+                const canvas = await html2canvas(origen, { scale: 3, backgroundColor: '#ffffff' });
+                canvas.toBlob(async blob => {
+                    const nombre = `ticket_${docActual ? docActual.numDoc : 'doc'}.png`;
+                    const file = new File([blob], nombre, { type: 'image/png' });
+                    try {
+                        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                            await navigator.share({ files: [file], title: nombre });
+                        } else {
+                            const a = document.createElement('a');
+                            a.href = URL.createObjectURL(blob);
+                            a.download = nombre;
+                            a.click();
+                        }
+                    } catch (e) { /* el usuario cerró el menú de compartir */ }
+                }, 'image/png');
+            } catch (e) {
+                alert('No se pudo preparar el ticket para imprimir.');
+            }
+        }
+
+        function cerrarVisorDocumento() {
+            cerrarModalActual();
+        }
+
+        function abrirModalWhatsAppDirecto(doc) {
+            if(!doc) return;
+            docActual = doc;
+            document.getElementById('ws-nombre').value = doc.cliente || doc.wsDestinatario || "";
+            abrirModal('m-whatsapp');
+        }
+
+        function enviarWhatsAppAccion() {
+            let nom = document.getElementById('ws-nombre').value.trim();
+            let tel = document.getElementById('ws-telefono').value.trim();
+            if(!tel) return;
+
+            let docTipoStr = (docActual.tipo === 'PRESUPUESTO') ? 'presupuesto' : 'ticket';
+            let lineasDetalle = (docActual.items || []).map(i => `- ${i.nombre} x${i.cant} (${docActual.esRegalo ? '0,00€' : (i.precio * i.cant).toFixed(2) + '€'})`).join('\n');
+            
+            let descTexto = "";
+            let totalFinal = docActual.esRegalo ? 0 : docActual.total;
+
+            if(!docActual.esRegalo && docActual.descuentoPorcentaje > 0) {
+                let sub = docActual.items.reduce((s, x) => s + (x.precio * x.cant), 0);
+                let desc = sub * (docActual.descuentoPorcentaje / 100);
+                descTexto = `\nSubtotal: ${sub.toFixed(2)}€\nDescuento (${docActual.descuentoPorcentaje}%): -${desc.toFixed(2)}€`;
+            }
+
+            let texto = `Hola ${nom}, aquí tienes el resumen de tu ${docTipoStr} de Impresiones Javier 3D.\n\n${lineasDetalle}${descTexto}\n\nTotal: ${totalFinal.toFixed(2)}€\n\nGracias por su confianza.`;
+
+            let url = `https://api.whatsapp.com/send?phone=${tel}&text=${encodeURIComponent(texto)}`;
+            window.open(url, '_blank');
+            
+            if(docActual) {
+                docActual.wsEnviado = true;
+                docActual.wsDestinatario = nom;
+                
+                let actualizarEnArray = (arr) => {
+                    let d = arr.find(x => x.id === docActual.id);
+                    if(d) { d.wsEnviado = true; d.wsDestinatario = nom; }
+                };
+                
+                actualizarEnArray(db.presupuestos);
+                actualizarEnArray(db.encargos);
+                actualizarEnArray(db.historial);
+                saveDB();
+                
+                if(document.getElementById('sec-presupuestos').classList.contains('active')) renderPresupuestos();
+                if(document.getElementById('sec-encargos').classList.contains('active')) renderEncargos();
+            }
+
+            cerrarModalActual();
+        }
+
+        function descargarTicketComoPdfMini() {
+            let el = document.getElementById('render-doc');
+            let opt = { margin: 5, filename: `Doc_${docActual.numDoc}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } };
+            html2pdf().set(opt).from(el).save();
+        }
+
+        /* VISTAS DE LISTADOS */
+        function renderEncargos() {
+            let grid = document.getElementById('encargos-list');
+            grid.innerHTML = db.encargos.length === 0 ? "<p>No hay encargos guardados.</p>" : "";
+            db.encargos.forEach((item, idx) => {
+                let wsBadge = item.wsEnviado ? `<span style="color:var(--success); font-size:0.75rem; display:block; margin-top:2px;">✅ Enviado a: ${item.wsDestinatario}</span>` : `<span style="color:var(--warning); font-size:0.75rem; display:block; margin-top:2px;">⏳ Pendiente enviar por WS</span>`;
+                grid.innerHTML += `
+                    <div class="bloque-lista">
+                        <div style="display:flex; justify-content:space-between;">
+                            <h3>📦 ENCARGO #${item.numDoc}</h3>
+                            <button class="btn" style="background:#25D366; padding:4px 8px; font-size:0.8rem;" onclick='abrirModalWhatsAppDirecto(${JSON.stringify(item)})'>💬 WS</button>
+                        </div>
+                        <p><b>Cliente:</b> ${item.cliente}</p>
+                        <p><b>Total:</b> ${item.total.toFixed(2)}€</p>
+                        <p><small>${item.fecha}</small></p>
+                        ${wsBadge}
+                        <button class="btn" style="background:var(--success); width:100%; margin-top:10px;" onclick="cargarDocEnCarro('encargos', ${idx})">📥 CARGAR PARA COBRAR / EDITAR</button>
+                    </div>
+                `;
+            });
+        }
+
+        function renderPresupuestos() {
+            let grid = document.getElementById('presupuestos-list');
+            grid.innerHTML = db.presupuestos.length === 0 ? "<p>No hay presupuestos guardados.</p>" : "";
+            db.presupuestos.forEach((item, idx) => {
+                let wsBadge = item.wsEnviado ? `<span style="color:var(--success); font-size:0.75rem; display:block; margin-top:2px;">✅ Enviado a: ${item.wsDestinatario}</span>` : `<span style="color:var(--warning); font-size:0.75rem; display:block; margin-top:2px;">⏳ Pendiente enviar por WS</span>`;
+                grid.innerHTML += `
+                    <div class="bloque-lista">
+                        <div style="display:flex; justify-content:space-between;">
+                            <h3>📋 PPTO #${item.numDoc}</h3>
+                            <button class="btn" style="background:#25D366; padding:4px 8px; font-size:0.8rem;" onclick='abrirModalWhatsAppDirecto(${JSON.stringify(item)})'>💬 WS</button>
+                        </div>
+                        <p><b>Cliente:</b> ${item.cliente}</p>
+                        <p><b>Total:</b> ${item.total.toFixed(2)}€ ${item.descuentoPorcentaje ? `(${item.descuentoPorcentaje}% DTO)` : ''}</p>
+                        <p><small>${item.fecha}</small></p>
+                        ${wsBadge}
+                        <div style="display:flex; gap:5px; margin-top:10px;">
+                            <button class="btn" style="background:#0284c7; flex:1;" onclick="mostrarVisorDocumento(db.presupuestos[${idx}])">👁️ VER</button>
+                            <button class="btn" style="background:var(--success); flex:1;" onclick="cargarDocEnCarro('presupuestos', ${idx})">📥 COBRAR/EDITAR</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function cargarDocEnCarro(tipo, idx) {
+            let doc = db[tipo][idx];
+            carro = [...doc.items];
+            cliNom = doc.cliente;
+            descuentoPorcentaje = doc.descuentoPorcentaje || 0;
+            docOrigenId = doc.id;
+            docOrigenTipo = tipo;
+            guardarEstadoVentaLocal();
+            actualizarCarroUI();
+            nav('sec-ventas');
+        }
+
+        function renderHistorial() {
+            let buscador = document.getElementById('hist-buscador').value.toLowerCase();
+            let container = document.getElementById('historial-list');
+            container.innerHTML = "";
+            let totalCaja = db.historial.reduce((s, x) => s + x.total, 0);
+            document.getElementById('hist-resumen').innerText = `Total Ventas: ${totalCaja.toFixed(2)}€`;
+
+            if (db.historial.length === 0) {
+                container.innerHTML = "<p style='text-align:center; padding:20px; color:#666;'>No hay registros en el historial.</p>";
+                return;
+            }
+
+            let filtrados = db.historial.filter(h => h.cliente.toLowerCase().includes(buscador) || h.numDoc.includes(buscador) || h.tipo.toLowerCase().includes(buscador));
+            filtrados.forEach(item => {
+                let div = document.createElement('div');
+                div.className = "bloque-lista";
+                div.style.cssText = "display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;";
+                div.innerHTML = `
+                    <div>
+                        <b style="font-size:1.05rem;">#${item.numDoc} - ${item.cliente}</b> <span style="background:#e2e8f0; padding:2px 6px; border-radius:4px; font-size:0.75rem; font-weight:bold;">${item.tipo}</span><br>
+                        <small style="color:#64748b;">${item.fecha}</small>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <b style="font-size:1.1rem; color:var(--success); margin-right:5px;">${item.total.toFixed(2)}€</b>
+                        <button class="btn" style="background:var(--primary); padding: 6px 10px; font-size: 0.8rem;" onclick='mostrarVisorDocumento(${JSON.stringify(item)})'>👁️ VER</button>
+                        <button class="btn" style="background:#25D366; padding: 6px 10px; font-size: 0.8rem;" onclick='abrirModalWhatsAppDirecto(${JSON.stringify(item)})'>💬 WS</button>
+                        <button class="btn" style="background:var(--danger); padding: 6px 10px; font-size: 0.8rem;" onclick="eliminarRegistroHistorial(${item.id})">🗑️</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function eliminarRegistroHistorial(id) {
+            db.historial = db.historial.filter(x => x.id !== id);
+            saveDB();
+            renderHistorial();
+        }
+
+        /* GESTIÓN DE PRODUCTOS Y CATEGORÍAS */
+        function renderGestionProds() {
+            renderSelectCarpetas();
+            let catSelect = document.getElementById('p-cat');
+            catSelect.innerHTML = db.cats.map(c => `<option value="${c}">${c}</option>`).join('');
+
+            let catListDiv = document.getElementById('lista-categorias-gestion');
+            catListDiv.innerHTML = "";
+            db.cats.forEach(cat => {
+                catListDiv.innerHTML += `
+                    <div style="background:#f1f5f9; padding:6px 10px; border-radius:6px; display:flex; align-items:center; gap:8px; border:1px solid #cbd5e1;">
+                        <b>${cat}</b>
+                        <button class="btn" style="background:var(--warning); padding:2px 6px; font-size:0.75rem;" onclick="prepararEditCat('${cat}')">✏️</button>
+                        <button class="btn" style="background:var(--danger); padding:2px 6px; font-size:0.75rem;" onclick="eliminarCat('${cat}')">🗑️</button>
+                    </div>
+                `;
+            });
+
+            let list = document.getElementById('lista-gestion');
+            list.innerHTML = "";
+            if(db.articulos.length === 0) {
+                list.innerHTML = "<p style='color:#666;'>No hay productos creados.</p>";
+                return;
+            }
+
+            ordenarParaGestion().forEach(p => {
+                let ocultoBadge = p.oculto ? `<span style="background:var(--warning); color:white; padding:2px 6px; border-radius:4px; font-size:0.75rem; margin-left:6px;">OCULTO</span>` : '';
+                let textoBtnOcultar = p.oculto ? "👁️ Mostrar" : "👁️‍🗨️ Ocultar";
+                let colorBtnOcultar = p.oculto ? "var(--success)" : "#64748b";
+                let rangoInfo = (p.rangoCant && p.rangoPrecio) ? `<br><small style="color:var(--primary);">Volumen: Si >= ${p.rangoCant} uds, precio a ${p.rangoPrecio.toFixed(2)}€</small>` : '';
+
+                list.innerHTML += `
+                    <div class="bloque-lista" style="margin-left:${esNivelPrincipal(p) ? 0 : 28}px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                        <div>
+                            ${p.esCarpeta ? "📁 " : ""}<b>${p.nombre}</b> ${ocultoBadge} - ${p.esCarpeta ? '<span style="color:#64748b;">carpeta</span>' : `<span style="color:var(--success); font-weight:bold;">${p.precio.toFixed(2)}€</span>`}
+                            <br><small style="color:#666;">Categoría: ${p.cat}</small>
+                            ${rangoInfo}
+                        </div>
+                        <div style="display:flex; gap:5px; align-items:center;">
+                            <button class="btn" style="background:${colorBtnOcultar}; padding:4px 8px; font-size:0.8rem;" onclick="toggleOcultarProd(${p.id})">${textoBtnOcultar}</button>
+                            <button class="btn" style="background:var(--warning); padding:4px 8px; font-size:0.8rem;" onclick="prepararEditProd(${p.id})">✏️ Editar</button>
+                            <button class="btn" style="background:var(--danger); padding:4px 8px; font-size:0.8rem;" onclick="eliminarProd(${p.id})">🗑️ Borrar</button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function crearOEditarProd() {
+            let idEdit = document.getElementById('p-id-edit').value;
+            let nom = document.getElementById('p-nom').value.trim();
+            let esCarpeta = document.getElementById('p-es-carpeta').checked;
+            let grupo = document.getElementById('p-carpeta').value || null;
+            let pre = esCarpeta ? 0 : parseFloat(document.getElementById('p-pre').value);
+            let cat = document.getElementById('p-cat').value;
+            let rangoCant = parseInt(document.getElementById('p-rango-cant').value) || null;
+            let rangoPrecio = parseFloat(document.getElementById('p-rango-precio').value) || null;
+
+            if(!nom || isNaN(pre)) return;
+
+            if(idEdit) {
+                let item = db.articulos.find(x => x.id == idEdit);
+                if(item) { 
+                    item.nombre = nom; 
+                    item.precio = pre; 
+                    item.cat = cat;
+                    item.esCarpeta = esCarpeta;
+                    item.grupo = esCarpeta ? null : grupo;
+                    item.rangoCant = rangoCant;
+                    item.rangoPrecio = rangoPrecio;
+                }
+            } else {
+                db.articulos.push({ id: Date.now(), nombre: nom, precio: pre, cat: cat, oculto: false, rangoCant, rangoPrecio, esCarpeta, grupo: esCarpeta ? null : grupo });
+            }
+
+            saveDB();
+            cancelarEdicionProd();
+            renderGestionProds();
+            renderProdsVenta();
+        }
+
+        function prepararEditProd(id) {
+            let item = db.articulos.find(x => x.id === id);
+            if(!item) return;
+            document.getElementById('p-id-edit').value = item.id;
+            document.getElementById('p-nom').value = item.nombre;
+            document.getElementById('p-pre').value = item.precio;
+            renderSelectCarpetas(item.id);
+            document.getElementById('p-cat').value = item.cat;
+            document.getElementById('p-es-carpeta').checked = !!item.esCarpeta;
+            document.getElementById('p-carpeta').value = item.grupo || "";
+            toggleCarpetaForm();
+            document.getElementById('p-rango-cant').value = item.rangoCant || "";
+            document.getElementById('p-rango-precio').value = item.rangoPrecio || "";
+            document.getElementById('form-prod-titulo').innerText = "Editar Producto";
+            document.getElementById('btn-guardar-prod').innerText = "💾 GUARDAR CAMBIOS";
+            document.getElementById('btn-cancelar-edit-prod').style.display = "block";
+        }
+
+        function cancelarEdicionProd() {
+            document.getElementById('p-id-edit').value = "";
+            document.getElementById('p-nom').value = "";
+            document.getElementById('p-pre').value = "";
+            document.getElementById('p-rango-cant').value = "";
+            document.getElementById('p-rango-precio').value = "";
+            document.getElementById('p-es-carpeta').checked = false;
+            renderSelectCarpetas();
+            toggleCarpetaForm();
+            document.getElementById('form-prod-titulo').innerText = "Nuevo Producto";
+            document.getElementById('btn-guardar-prod').innerText = "＋ AÑADIR PRODUCTO";
+            document.getElementById('btn-cancelar-edit-prod').style.display = "none";
+        }
+
+        function eliminarProd(id) {
+            db.articulos = db.articulos.filter(x => x.id !== id);
+            saveDB();
+            renderGestionProds();
+            renderProdsVenta();
+        }
+
+        function toggleOcultarProd(id) {
+            let item = db.articulos.find(x => x.id === id);
+            if(item) {
+                item.oculto = !item.oculto;
+                saveDB();
+                renderGestionProds();
+                renderProdsVenta();
+            }
+        }
+
+        function crearCat() {
+            let c = document.getElementById('c-nom').value.trim().toUpperCase();
+            if(c && !db.cats.includes(c)) {
+                db.cats.push(c);
+                saveDB();
+                renderGestionProds();
+                renderProdsVenta();
+                document.getElementById('c-nom').value = "";
+            }
+        }
+
+        function prepararEditCat(catNombre) {
+            document.getElementById('in-cat-nombre-vieja').value = catNombre;
+            document.getElementById('in-cat-nombre-nueva').value = catNombre;
+            abrirModal('m-edit-cat');
+        }
+
+        function guardarEdicionCat() {
+            let vieja = document.getElementById('in-cat-nombre-vieja').value;
+            let nueva = document.getElementById('in-cat-nombre-nueva').value.trim().toUpperCase();
+            
+            if(!nueva || db.cats.includes(nueva)) {
+                cerrarModalActual();
+                return;
+            }
+
+            let index = db.cats.indexOf(vieja);
+            if(index !== -1) {
+                db.cats[index] = nueva;
+            }
+
+            db.articulos.forEach(p => {
+                if(p.cat === vieja) {
+                    p.cat = nueva;
+                }
+            });
+
+            saveDB();
+            cerrarModalActual();
+            renderGestionProds();
+            renderProdsVenta();
+        }
+
+        function eliminarCat(catNombre) {
+            if(db.cats.length <= 1) return;
+            db.cats = db.cats.filter(c => c !== catNombre);
+            
+            let catPorDefecto = db.cats[0] || "GENERAL";
+            db.articulos.forEach(p => {
+                if(p.cat === catNombre) {
+                    p.cat = catPorDefecto;
+                }
+            });
+
+            saveDB();
+            renderGestionProds();
+            renderProdsVenta();
+        }
+
+        /* AJUSTES / PIN / BACKUP */
+        function cargarFirma(event) {
+            let file = event.target.files[0];
+            if(!file) return;
+            let reader = new FileReader();
+            reader.onload = function(e) {
+                let b64 = e.target.result;
+                document.getElementById('cfg-firma-b64').value = b64;
+                let img = document.getElementById('firma-preview');
+                img.src = b64;
+                img.style.display = "block";
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function cargarCfgCampos() {
+            document.getElementById('cfg-emp').value = db.cfg.emp;
+            document.getElementById('cfg-dir').value = db.cfg.dir;
+            document.getElementById('cfg-cif').value = db.cfg.cif;
+            document.getElementById('cfg-iva').value = db.cfg.iva;
+            document.getElementById('cfg-pin').value = db.cfg.pin;
+            document.getElementById('cfg-pie').value = db.cfg.pie;
+            document.getElementById('cfg-qr-url').value = db.cfg.qrUrl || "";
+            document.getElementById('cfg-script-url').value = db.cfg.scriptUrl || "";
+            document.getElementById('cfg-firma-b64').value = db.cfg.firmaBase64 || "";
+            document.getElementById('lbl-margen-qr').innerText = (db.cfg.qrMargin || 15) + "px";
+            
+            let imgPreview = document.getElementById('firma-preview');
+            if(db.cfg.firmaBase64) {
+                imgPreview.src = db.cfg.firmaBase64;
+                imgPreview.style.display = "block";
+            } else {
+                imgPreview.style.display = "none";
+            }
+        }
+
+        function guardarCfg() {
+            db.cfg.emp = document.getElementById('cfg-emp').value.trim();
+            db.cfg.dir = document.getElementById('cfg-dir').value.trim();
+            db.cfg.cif = document.getElementById('cfg-cif').value.trim();
+            db.cfg.iva = parseFloat(document.getElementById('cfg-iva').value) || 21;
+            db.cfg.pin = document.getElementById('cfg-pin').value.trim();
+            db.cfg.pie = document.getElementById('cfg-pie').value.trim();
+            db.cfg.qrUrl = document.getElementById('cfg-qr-url').value.trim();
+            db.cfg.scriptUrl = document.getElementById('cfg-script-url').value.trim();
+            db.cfg.firmaBase64 = document.getElementById('cfg-firma-b64').value;
+            saveDB();
+            renderHeader();
+            
+            let btn = document.getElementById('btn-guardar-cfg');
+            btn.innerText = "✅ CONFIGURACIÓN GUARDADA";
+            setTimeout(() => { btn.innerText = "GUARDAR CONFIGURACIÓN"; nav('sec-inicio'); }, 1000);
+        }
+
+        function exportarDatos() {
+            let dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(db));
+            let dlAnchorElem = document.createElement('a');
+            dlAnchorElem.setAttribute("href", dataStr);
+            dlAnchorElem.setAttribute("download", "Copia_TPV_Javier_3D.json");
+            dlAnchorElem.click();
+        }
+
+        function importarDatos(event) {
+            let file = event.target.files[0];
+            if (!file) return;
+            let reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    let importedDb = JSON.parse(e.target.result);
+                    if (importedDb && importedDb.articulos) {
+                        db = importedDb;
+                        saveDB();
+                        location.reload();
+                    }
+                } catch(err) {}
+            };
+            reader.readAsText(file);
+        }
+
+        function resetearContadorPedido() {
+            db.cfg.count = 1;
+            saveDB();
+            actualizarCarroUI();
+        }
+
+        function ajustarMargenQr(delta) {
+            db.cfg.qrMargin = Math.max(0, (db.cfg.qrMargin || 15) + delta);
+            document.getElementById('lbl-margen-qr').innerText = db.cfg.qrMargin + "px";
+        }
+
+        function abrirPin(target) {
+            targetSec = target;
+            pinIn = "";
+            renderPinDots();
+            renderPinPad();
+            abrirModal('m-pin');
+        }
+
+        function renderPinDots() {
+            document.getElementById('pin-dots').innerText = "*".repeat(pinIn.length).padEnd(4, '-');
+        }
+
+        function renderPinPad() {
+            let pad = document.getElementById('pin-pad');
+            pad.innerHTML = "";
+            for(let i=1; i<=9; i++) {
+                pad.innerHTML += `<button class="btn" style="background:var(--dark); font-size:1.3rem; height:45px;" onclick="pressPin('${i}')">${i}</button>`;
+            }
+            pad.innerHTML += `<button class="btn" style="background:var(--danger);" onclick="pressPin('C')">C</button>`;
+            pad.innerHTML += `<button class="btn" style="background:var(--dark); font-size:1.3rem; height:45px;" onclick="pressPin('0')">${0}</button>`;
+            pad.innerHTML += `<button class="btn" style="background:var(--success);" onclick="pressPin('OK')">OK</button>`;
+        }
+
+        function pressPin(val) {
+            if(val === 'C') pinIn = "";
+            else if(val === 'OK') {
+                if(pinIn === db.cfg.pin) {
+                    cerrarModalActual();
+                    nav(targetSec);
+                } else {
+                    let padInfo = document.getElementById('pin-dots');
+                    padInfo.innerText = "ERROR";
+                    setTimeout(() => { pinIn = ""; renderPinDots(); }, 800);
+                }
+            } else if(pinIn.length < 4) {
+                pinIn += val;
+                renderPinDots();
+            }
+        }
+
+        function sincronizarConNube() {
+            let btn = document.getElementById('btn-sincro');
+            if(!db.cfg.scriptUrl) {
+                btn.innerText = "❌ FALTA URL";
+                setTimeout(() => btn.innerText = "🔄 SINCRO", 2000);
+                return;
+            }
+            
+            btn.innerText = "⏳ ENVIANDO...";
+            
+            fetch(db.cfg.scriptUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(db)
+            }).then(() => {
+                btn.innerText = "✅ LISTO";
+                setTimeout(() => btn.innerText = "🔄 SINCRO", 2000);
+            }).catch(err => {
+                btn.innerText = "❌ ERROR";
+                setTimeout(() => btn.innerText = "🔄 SINCRO", 2000);
+            });
+        }
+
+        function togglePantallaCompleta() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function abrirModal(id) {
+            document.getElementById(id).style.display = "flex";
+        }
+
+        function cerrarModalActual() {
+            document.querySelectorAll('.modal').forEach(m => m.style.display = "none");
+        }
+
+        window.onload = init;
+    </script>
+    <div id="m-carpeta" class="modal">
+        <div class="modal-content" style="max-width: 560px;">
+            <h3 id="m-carpeta-tit">📁 Carpeta</h3>
+            <div id="m-carpeta-lista" style="display:grid; grid-template-columns: repeat(2, 1fr); gap:10px; margin-top:12px;"></div>
+            <button class="btn" style="background:#64748b; width:100%; margin-top:12px;" onclick="cerrarModalActual()">CANCELAR</button>
+        </div>
+    </div>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+        }
+    </script>
+
+</body>
+</html>
